@@ -539,6 +539,50 @@ make compose-down
 The image is available for the next start. The SQLite database and artifacts
 persist in the mounted MLflow directory.
 
+## Private container registry
+
+[Terraform](infrastructure/terraform/) manages the private Amazon ECR repository
+`credit-risk-app` in `eu-north-1` (Stockholm). It uses AES256 encryption,
+requests scanning on push, and prevents overwriting image tags. Use a unique
+tag such as the Git commit SHA for each build. Provisioning creates the
+repository only. Publishing the serving image is a separate step.
+
+Use Terraform 1.6 or later in the 1.x series and an authenticated AWS CLI
+profile. From the repository root, select the profile and verify the account
+before proceeding.
+
+```bash
+export AWS_PROFILE=agent-toolkit  # replace with your local profile if different
+aws sts get-caller-identity
+terraform -chdir=infrastructure/terraform init
+terraform -chdir=infrastructure/terraform validate
+```
+
+Set `aws_account_id = "123456789012"` in the ignored file
+`infrastructure/terraform/terraform.tfvars`, replacing the example with the
+intended AWS account ID. Terraform checks this against the active credentials.
+
+Terraform state is local to `infrastructure/terraform/terraform.tfstate`.
+Keep a secure backup and use one working copy for changes. If the repository
+already exists, restore its state before planning. To adopt an existing
+repository that is not managed elsewhere, run
+`terraform -chdir=infrastructure/terraform import aws_ecr_repository.app credit-risk-app`
+once instead.
+
+```bash
+terraform -chdir=infrastructure/terraform plan -out=ecr.tfplan
+```
+
+Review the plan. For a new repository, expect one creation and no changes or
+deletions. Apply the reviewed plan, then check the URL and confirm a second
+plan reports no changes.
+
+```bash
+terraform -chdir=infrastructure/terraform apply ecr.tfplan
+terraform -chdir=infrastructure/terraform output -raw repository_url
+terraform -chdir=infrastructure/terraform plan
+```
+
 ## Local MLflow
 
 Run these commands from the repository root in WSL/Linux. Activate the existing
