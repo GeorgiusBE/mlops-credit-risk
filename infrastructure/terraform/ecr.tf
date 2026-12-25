@@ -11,10 +11,7 @@ resource "aws_ecr_repository" "app" {
     scan_on_push = true
   }
 
-  tags = {
-    Project   = "mlops-credit-risk"
-    ManagedBy = "Terraform"
-  }
+  tags = local.tags
 }
 
 output "repository_url" {

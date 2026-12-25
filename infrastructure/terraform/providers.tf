@@ -24,3 +24,10 @@ provider "aws" {
   region              = "eu-north-1"
   allowed_account_ids = [var.aws_account_id]
 }
+
+locals {
+  tags = {
+    Project   = "mlops-credit-risk"
+    ManagedBy = "Terraform"
+  }
+}
