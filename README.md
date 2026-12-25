@@ -539,6 +539,48 @@ make compose-down
 The image is available for the next start. The SQLite database and artifacts
 persist in the mounted MLflow directory.
 
+## Terraform workspaces
+
+Run Terraform from the repository root with `-chdir`. Each directory below
+is a separate Terraform configuration with its own local state.
+
+| Directory | Workspace | Purpose |
+| --- | --- | --- |
+| `infrastructure/terraform` | `default` | Shared ECR repository, GitHub OIDC provider and publisher role and policy |
+| `infrastructure/terraform/runtime` | `dev` | Application infrastructure. Currently reads the shared ECR URL without provisioning compute. |
+
+Keep the shared configuration in `default`. Creating a workspace starts a
+separate state, so switching the shared configuration to `dev` would leave
+Terraform unaware of the existing repository and IAM resources. Both
+configurations check the workspace during planning.
+
+### Development workspace
+
+Provision the [shared registry](#private-container-registry) first. Set
+`aws_account_id` in the ignored `infrastructure/terraform/runtime/terraform.tfvars`
+to the same 12-digit account ID as the shared configuration. For an existing
+deployment restore the runtime state backup before proceeding.
+
+```bash
+export AWS_PROFILE=credit-risk
+runtime=infrastructure/terraform/runtime
+terraform -chdir="$runtime" init
+terraform -chdir="$runtime" workspace select -or-create dev
+terraform -chdir="$runtime" workspace show
+terraform -chdir="$runtime" plan -out=dev.tfplan
+```
+
+Review the plan before running `terraform -chdir="$runtime" apply dev.tfplan`.
+The initial plan reads the existing repository and adds its URL to local state.
+Back up `runtime/terraform.tfstate.d/dev/terraform.tfstate` separately from the
+shared `terraform.tfstate`. Both paths are relative to `infrastructure/terraform`.
+
+Only `dev` is enabled. When adding production, reuse the runtime configuration
+with distinct resource names, CPU, memory, task counts and service roles.
+Promote a tested image by digest and record the resolved MLflow model version
+for each environment. Workspaces separate state. Use separate access controls
+and protected state storage before deploying production workloads.
+
 ## Private container registry
 
 [Terraform](infrastructure/terraform/) manages the private Amazon ECR repository

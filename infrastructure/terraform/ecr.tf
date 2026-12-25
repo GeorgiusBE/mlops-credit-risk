@@ -3,6 +3,13 @@ resource "aws_ecr_repository" "app" {
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
 
+  lifecycle {
+    precondition {
+      condition     = terraform.workspace == "default"
+      error_message = "Shared ECR and GitHub access belong in default. Use the runtime directory for application workspaces."
+    }
+  }
+
   encryption_configuration {
     encryption_type = "AES256"
   }
