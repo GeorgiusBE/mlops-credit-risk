@@ -544,23 +544,36 @@ persist in the mounted MLflow directory.
 [Terraform](infrastructure/terraform/) manages the private Amazon ECR repository
 `credit-risk-app` in `eu-north-1` (Stockholm). It uses AES256 encryption,
 requests scanning on push, and prevents overwriting image tags. Use a unique
-tag such as the Git commit SHA for each build. Provisioning creates the
-repository only. Publishing the serving image is a separate step.
+tag such as the Git commit SHA for each build. Terraform also manages the
+GitHub OIDC provider, a publishing role and its inline policy. Publishing
+the serving image is a separate step.
 
 Use Terraform 1.6 or later in the 1.x series and an authenticated AWS CLI
 profile. From the repository root, select the profile and verify the account
 before proceeding.
 
 ```bash
-export AWS_PROFILE=agent-toolkit  # replace with your local profile if different
+export AWS_PROFILE=credit-risk  # replace with your local profile if different
 aws sts get-caller-identity
 terraform -chdir=infrastructure/terraform init
 terraform -chdir=infrastructure/terraform validate
 ```
 
-Set `aws_account_id = "123456789012"` in the ignored file
-`infrastructure/terraform/terraform.tfvars`, replacing the example with the
-intended AWS account ID. Terraform checks this against the active credentials.
+Check the trusted repository's immutable subject prefix with the GitHub CLI.
+Verify the owner, repository and IDs before granting access.
+
+```bash
+gh api 'repos/{owner}/{repo}/actions/oidc/customization/sub'
+```
+
+Set the following in the ignored file `infrastructure/terraform/terraform.tfvars`.
+Replace the examples with the intended AWS account ID and GitHub's exact
+`sub_claim_prefix`. Terraform checks the account against the active credentials.
+
+```hcl
+aws_account_id        = "123456789012"
+github_subject_prefix = "repo:OWNER@123456/REPOSITORY@789012"
+```
 
 Terraform state is local to `infrastructure/terraform/terraform.tfstate`.
 Keep a secure backup and use one working copy for changes. If the repository
@@ -569,19 +582,36 @@ repository that is not managed elsewhere, run
 `terraform -chdir=infrastructure/terraform import aws_ecr_repository.app credit-risk-app`
 once instead.
 
+The GitHub OIDC provider is shared across the AWS account. If another stack
+already manages it, reference that provider instead of creating a duplicate.
+Restore the state for existing IAM resources before applying this stack.
+
 ```bash
-terraform -chdir=infrastructure/terraform plan -out=ecr.tfplan
+terraform -chdir=infrastructure/terraform plan -out=infra.tfplan
 ```
 
-Review the plan. For a new repository, expect one creation and no changes or
-deletions. Apply the reviewed plan, then check the URL and confirm a second
-plan reports no changes.
+Review the plan. A fresh stack creates four resources. Adding GitHub access to
+an existing Terraform-managed repository creates only the three IAM resources.
+Apply the reviewed plan and confirm a second plan reports no changes.
 
 ```bash
-terraform -chdir=infrastructure/terraform apply ecr.tfplan
-terraform -chdir=infrastructure/terraform output -raw repository_url
+terraform -chdir=infrastructure/terraform apply infra.tfplan
+terraform -chdir=infrastructure/terraform output
 terraform -chdir=infrastructure/terraform plan
 ```
+
+### GitHub Actions access to ECR
+
+The role trusts GitHub's OIDC provider for audience `sts.amazonaws.com` and
+the exact subject `<github_subject_prefix>:ref:refs/heads/master`. Pull request,
+tag and environment subjects do not match. The role allows ECR login in
+`eu-north-1` and image push operations on `credit-risk-app` only.
+
+Use the Terraform output `github_actions_role_arn` as the GitHub Actions
+repository variable `AWS_ROLE_ARN`. A publishing job must request
+`id-token: write` and use that ARN to obtain temporary AWS credentials.
+Keep this permission out of pull request jobs. The current CI workflow runs
+tests and builds the image without requesting AWS credentials.
 
 ## Local MLflow
 
