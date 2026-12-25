@@ -1,0 +1,31 @@
+name: Test and build the serving image
+description: Run tests, build credit-risk-app:local and smoke-test it on this runner.
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.14.4'
+
+    - name: Install locked dependencies
+      shell: bash
+      env:
+        POETRY_VIRTUALENVS_IN_PROJECT: 'true'
+      run: |
+        python -m pip install poetry==2.4.1
+        poetry install --with dev --no-root --no-interaction
+
+    - name: Run tests
+      shell: bash
+      run: make test PYTHON=.venv/bin/python
+
+    - name: Build serving image
+      shell: bash
+      run: |
+        docker compose config --quiet
+        docker compose build api
+
+    - name: Smoke test the serving stack
+      shell: bash
+      run: .venv/bin/python -m scripts.smoke_serving

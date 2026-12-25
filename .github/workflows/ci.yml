@@ -12,34 +12,74 @@ permissions:
 jobs:
   test-and-build:
     name: Tests and Docker build
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - uses: ./.github/actions/test-and-build
+
+  publish:
+    name: Test and publish to ECR
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: '3.14.4'
+          persist-credentials: false
 
-      - name: Install locked dependencies
+      # Keep the tested image on this runner and authenticate only after it passes.
+      - uses: ./.github/actions/test-and-build
+
+      - name: Assume the publishing role via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+          role-session-name: credit-risk-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+
+      - name: Log in to private ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      - name: Publish the tested image and record its digest
+        shell: bash
         env:
-          POETRY_VIRTUALENVS_IN_PROJECT: 'true'
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          python -m pip install poetry==2.4.1
-          poetry install --with dev --no-root --no-interaction
+          repository=credit-risk-app
+          image="${REGISTRY:?}/$repository"
+          tag="$image:$GITHUB_SHA"
 
-      - name: Run tests
-        run: make test PYTHON=.venv/bin/python
+          lookup_digest() {
+            aws ecr batch-get-image --repository-name "$repository" \
+              --image-ids "imageTag=$GITHUB_SHA" --output text \
+              --query 'images[0].imageId.imageDigest || failures[0].failureCode'
+          }
 
-      - name: Build serving image
-        run: |
-          docker compose config --quiet
-          docker compose build api
-
-      - name: Smoke test the serving stack
-        run: .venv/bin/python -m scripts.smoke_serving
+          # A rerun must preserve an immutable tag from a previous successful push.
+          digest=$(lookup_digest)
+          if [[ "$digest" == ImageNotFound ]]; then
+            docker tag "$repository:local" "$tag"
+            docker push "$tag"
+            digest=$(lookup_digest)
+            status=Published
+          else
+            status="Already published"
+          fi
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::Could not resolve the ECR digest for $GITHUB_SHA ($digest)"
+            exit 1
+          fi
+          printf '### %s to ECR\n\n- Tag `%s`\n- Digest `%s@%s`\n' \
+            "$status" "$tag" "$image" "$digest" >> "$GITHUB_STEP_SUMMARY"
