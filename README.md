@@ -539,7 +539,15 @@ make compose-down
 The image is available for the next start. The SQLite database and artifacts
 persist in the mounted MLflow directory.
 
-## Private container registry
+## Shared AWS infrastructure
+
+The Terraform root in `infrastructure/terraform` uses the `default` workspace
+in Stockholm. It includes the image registry, GitHub publishing permissions
+and a [shared VPC and EKS cluster](docs/shared-vpc-eks.md). Review the network
+design, operator access and recurring costs before any apply. The CI workflow
+does not run Terraform.
+
+### Private container registry
 
 [Terraform](infrastructure/terraform/) manages the private Amazon ECR repository
 `credit-risk-app` in `eu-north-1` (Stockholm). It uses AES256 encryption,
@@ -586,19 +594,9 @@ The GitHub OIDC provider is shared across the AWS account. If another stack
 already manages it, reference that provider instead of creating a duplicate.
 Restore the state for existing IAM resources before applying this stack.
 
-```bash
-terraform -chdir=infrastructure/terraform plan -out=infra.tfplan
-```
-
-Review the plan. A fresh stack creates four resources. Adding GitHub access to
-an existing Terraform-managed repository creates only the three IAM resources.
-Apply the reviewed plan and confirm a second plan reports no changes.
-
-```bash
-terraform -chdir=infrastructure/terraform apply infra.tfplan
-terraform -chdir=infrastructure/terraform output
-terraform -chdir=infrastructure/terraform plan
-```
+The full stack also requires the operator settings in `eks.tfvars`.
+Follow the [planning instructions](docs/shared-vpc-eks.md#review-the-plan)
+to check all resources together.
 
 ### GitHub Actions access to ECR
 
