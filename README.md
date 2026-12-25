@@ -543,10 +543,10 @@ persist in the mounted MLflow directory.
 
 [Terraform](infrastructure/terraform/) manages the private Amazon ECR repository
 `credit-risk-app` in `eu-north-1` (Stockholm). It uses AES256 encryption,
-requests scanning on push, and prevents overwriting image tags. Use a unique
-tag such as the Git commit SHA for each build. Terraform also manages the
-GitHub OIDC provider, a publishing role and its inline policy. Publishing
-the serving image is a separate step.
+requests scanning on push, and prevents overwriting image tags. Terraform
+also manages the GitHub OIDC provider, a publishing role and its inline policy.
+[GitHub Actions](.github/workflows/ci.yml) publishes the tested serving image
+on successful pushes to `master`.
 
 Use Terraform 1.6 or later in the 1.x series and an authenticated AWS CLI
 profile. From the repository root, select the profile and verify the account
@@ -607,11 +607,39 @@ the exact subject `<github_subject_prefix>:ref:refs/heads/master`. Pull request,
 tag and environment subjects do not match. The role allows ECR login in
 `eu-north-1` and image push operations on `credit-risk-app` only.
 
-Use the Terraform output `github_actions_role_arn` as the GitHub Actions
-repository variable `AWS_ROLE_ARN`. A publishing job must request
-`id-token: write` and use that ARN to obtain temporary AWS credentials.
-Keep this permission out of pull request jobs. The current CI workflow runs
-tests and builds the image without requesting AWS credentials.
+Set the GitHub Actions repository variable `AWS_ROLE_ARN` after provisioning
+the role or changing its ARN.
+
+```bash
+gh variable set AWS_ROLE_ARN --body "$(terraform -chdir=infrastructure/terraform output -raw github_actions_role_arn)"
+```
+
+### Publishing the serving image
+
+Both jobs use the [same test and build steps](.github/actions/test-and-build/action.yml).
+They run the test suite, build `credit-risk-app:local` and score a synthetic
+application against the running Compose stack.
+
+- Pull requests targeting `master` run **Tests and Docker build** with read-only
+  repository access. The publishing job is skipped.
+- A push to `master` runs **Test and publish to ECR**. Only this job has
+  `id-token: write`. After the smoke test passes, it assumes the publishing
+  role via OIDC and pushes the same local image under the full commit SHA.
+  The image stays on the runner until publication.
+
+The run summary records the tag and the immutable `repository@sha256:…`
+reference. A rerun preserves an existing commit tag and reports its original
+digest. Failed registry lookups stop publication. To verify the latest push
+from a checkout of the published commit, run the following with an AWS profile
+that can read the repository.
+
+```bash
+aws ecr batch-get-image --region eu-north-1 --repository-name credit-risk-app \
+  --image-ids "imageTag=$(git rev-parse HEAD)" \
+  --query 'images[0].imageId.imageDigest' --output text
+```
+
+Publishing leaves the MLflow model alias and running services unchanged.
 
 ## Local MLflow
 
