@@ -91,7 +91,7 @@ extra. Idle clusters and NAT gateways still incur hourly charges. Check
 ## Review the plan
 
 Follow the [shared infrastructure setup](../README.md#shared-aws-infrastructure)
-first. Verify the account, local state backup and any CIDRs used by networks
+first. Verify the account, shared S3 state and any CIDRs used by networks
 you intend to connect. Create an ignored `infrastructure/terraform/eks.tfvars`
 with the operator's IAM role or user ARN and current outbound IPv4 address.
 Replace both example values. An STS session ARN is unsuitable.

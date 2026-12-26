@@ -547,6 +547,12 @@ and a [shared VPC and EKS cluster](docs/shared-vpc-eks.md). Review the network
 design, operator access and recurring costs before any apply. The CI workflow
 does not run Terraform.
 
+Terraform stores shared state at `shared/terraform.tfstate` in a private,
+versioned S3 bucket. The separate `infrastructure/bootstrap` root manages the
+bucket and stores its own state at `bootstrap/terraform.tfstate`. Both use
+native S3 locking. Follow the [S3 backend guide](docs/terraform-state.md)
+before first use, when switching machines or when migrating local state.
+
 ### Private container registry
 
 [Terraform](infrastructure/terraform/) manages the private Amazon ECR repository
@@ -556,14 +562,15 @@ also manages the GitHub OIDC provider, a publishing role and its inline policy.
 [GitHub Actions](.github/workflows/ci.yml) publishes the tested serving image
 on successful pushes to `master`.
 
-Use Terraform 1.6 or later in the 1.x series and an authenticated AWS CLI
-profile. From the repository root, select the profile and verify the account
-before proceeding.
+Use Terraform 1.10 or later in the 1.x series and an authenticated AWS CLI
+profile. After preparing the ignored `infrastructure/state.s3.tfbackend`
+file, connect a clean checkout to the existing state from the repository root.
 
 ```bash
 export AWS_PROFILE=credit-risk  # replace with your local profile if different
 aws sts get-caller-identity
-terraform -chdir=infrastructure/terraform init
+terraform -chdir=infrastructure/terraform init -backend-config=../state.s3.tfbackend
+terraform -chdir=infrastructure/terraform state list
 terraform -chdir=infrastructure/terraform validate
 ```
 
@@ -583,16 +590,9 @@ aws_account_id        = "123456789012"
 github_subject_prefix = "repo:OWNER@123456/REPOSITORY@789012"
 ```
 
-Terraform state is local to `infrastructure/terraform/terraform.tfstate`.
-Keep a secure backup and use one working copy for changes. If the repository
-already exists, restore its state before planning. To adopt an existing
-repository that is not managed elsewhere, run
-`terraform -chdir=infrastructure/terraform import aws_ecr_repository.app credit-risk-app`
-once instead.
-
-The GitHub OIDC provider is shared across the AWS account. If another stack
-already manages it, reference that provider instead of creating a duplicate.
-Restore the state for existing IAM resources before applying this stack.
+Verify that the state lists the existing ECR and GitHub resources before
+planning. Stop if the state is unexpectedly empty. A different S3 key or
+workspace can make Terraform plan duplicate resources.
 
 The full stack also requires the operator settings in `eks.tfvars`.
 Follow the [planning instructions](docs/shared-vpc-eks.md#review-the-plan)
