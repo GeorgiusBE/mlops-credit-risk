@@ -544,7 +544,7 @@ persist in the mounted MLflow directory.
 The Terraform root in `infrastructure/terraform` uses the `default` workspace
 in Stockholm. It includes the image registry, GitHub publishing permissions,
 a [shared VPC and EKS cluster](docs/shared-vpc-eks.md) and
-[MLflow storage and access](docs/mlflow-storage.md). Review the network
+[MLflow storage and tracking server](docs/mlflow-storage.md). Review the network
 design, operator access and recurring costs before any apply. The CI workflow
 does not run Terraform.
 

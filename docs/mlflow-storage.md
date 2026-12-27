@@ -62,12 +62,87 @@ relay receives no AWS secrets. The database login survives cluster recreation.
 To rotate the application password, increment `secret_string_wo_version`,
 apply Terraform, rerun the script and restart consumers in a maintenance window.
 
-## Future tracking server
+## Deploy the tracking server
 
-Use the existing service account and a Pod Identity compatible AWS SDK.
-Read the application secret at runtime. Connect with a PostgreSQL driver,
-`sslmode=verify-full` and the regional RDS CA bundle. Enable artifact proxying
-with `--serve-artifacts --artifacts-destination` and the Terraform output
-`artifacts_destination`. Include boto3 and the database driver in the server
-image. Keep credentials out of Helm values and command arguments. Deploying
-the tracking server and migrating local MLflow records are separate steps.
+The [Helm chart](../infrastructure/tracking/chart) runs MLflow 3.18.0 as one
+non-root pod using the existing service account. Its startup script retrieves
+the application password from Secrets Manager. PostgreSQL connections use
+hostname-verified TLS. Clients use the server as an artifact proxy and need
+no direct S3 credentials.
+
+After each lab restart, complete [cluster setup](#cluster-setup). The database
+login, model registry, artifact bucket and tracking image survive shutdown.
+With Helm 4, the AWS CLI, kubectl and the initialized Terraform root, run
+these commands from the repository root.
+
+```bash
+infrastructure/tracking/deploy.sh
+helm status mlflow -n mlflow
+kubectl -n mlflow get pods
+kubectl -n mlflow port-forward service/mlflow 15000:5000
+```
+
+Open [MLflow](http://127.0.0.1:15000) while the forward is running. From
+another terminal, select the cloud registry for that shell.
+
+```bash
+export MLFLOW_TRACKING_URI=http://127.0.0.1:15000
+make mlflow-status
+make serve
+```
+
+The local server still uses port 5000 by default. Unset `MLFLOW_TRACKING_URI`
+to switch back. Restart port forwarding after replacing the tracking pod.
+Stopping the tunnel leaves the lab running.
+
+### Access and capacity
+
+The service uses ClusterIP. Ingress policy allows pod clients in the
+`mlflow` namespace only. There is no public ingress or application login.
+Restrict pod creation and port-forward permissions to trusted operators.
+Before adding other namespaces or users, review authentication, authorization
+and TLS for client traffic. On the small lab worker, one server process handles
+requests. Background job execution and periodic jobs are disabled. Deployment
+uses Recreate to avoid scheduling two servers at once, so upgrades interrupt
+access briefly.
+
+### Publish a new tracking image
+
+The dedicated private ECR repository `credit-risk-mlflow` is managed in the
+shared Terraform root. Use a fresh immutable tag for each build. The GitHub
+publisher continues to handle only the serving image. An operator with ECR
+push access can publish and select a tracking release as follows.
+
+```bash
+export AWS_PROFILE=credit-risk AWS_REGION=eu-north-1
+repo=$(terraform -chdir=infrastructure/terraform output -raw tracking_repository_url)
+export TRACKING_TAG="3.18.0-$(git rev-parse --short HEAD)"
+docker build --platform linux/amd64 --provenance=false -t "$repo:$TRACKING_TAG" infrastructure/tracking/image
+aws ecr get-login-password | docker login --username AWS --password-stdin "${repo%/*}"
+docker push "$repo:$TRACKING_TAG"
+docker logout "${repo%/*}"
+infrastructure/tracking/deploy.sh
+```
+
+The deployment script resolves the tag to a digest and checks the current
+Kubernetes endpoint against Terraform before applying. Record the chosen
+tag for subsequent restarts. For rollback select a previously verified tag
+compatible with the database schema. Review database migrations and take a
+backup before changing MLflow versions. Image rollback does not undo schema
+changes or change model aliases.
+
+### Initial migration
+
+The one-time import used a consistent copy of the local SQLite registry
+and the matching artifact tree. The destination was an empty MLflow 3.18.0
+database initialized by the server with the same schema revision. Only
+active source runs and their logged models were selected. Artifact keys
+preserve the original `mlflow-artifacts:/` relative paths. The import checked
+each S3 object against local bytes, then loaded metadata in one PostgreSQL
+transaction with the original IDs, links, version and alias. A second read
+verified the committed rows. No import is needed when recreating EKS.
+
+The snapshot contained 62 active runs, 20 logged models and 723 files.
+The registered model `credit-risk@champion` resolved to version 1 at import.
+Deleted runs and their artifacts were excluded. Later local and remote
+changes are independent.

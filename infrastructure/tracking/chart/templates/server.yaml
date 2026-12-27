@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mlflow
+    spec:
+      serviceAccountName: {{ .Values.service_account | quote }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: server
+          image: {{ required "Set the tracking image digest" .Values.image | quote }}
+          ports:
+            - name: http
+              containerPort: 5000
+          env:
+            - name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION
+              value: "false"
+            - name: MLFLOW_SERVER_JOB_ENABLE_PERIODIC_TASKS
+              value: "false"
+            - name: OPENBLAS_NUM_THREADS
+              value: "1"
+            - name: DB_HOST
+              value: {{ required "Missing RDS hostname" .Values.database_host | quote }}
+            - name: DB_SECRET
+              value: {{ required "Missing application secret ARN" .Values.application_secret | quote }}
+            - name: ARTIFACTS_DESTINATION
+              value: {{ required "Missing S3 destination" .Values.artifacts_destination | quote }}
+            - name: MLFLOW_SQLALCHEMYSTORE_POOL_SIZE
+              value: "2"
+            - name: MLFLOW_SQLALCHEMYSTORE_MAX_OVERFLOW
+              value: "2"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet: &health
+              path: /health
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: "localhost:5000"
+            periodSeconds: 5
+            failureThreshold: 48
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: *health
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: *health
+            periodSeconds: 30
+            timeoutSeconds: 5
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mlflow
+  ports:
+    - port: 5000
+      targetPort: http
+---
+# Only allow pod clients from this trusted namespace. Operators use port-forward.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mlflow
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mlflow
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 5000

@@ -115,7 +115,7 @@ terraform -chdir="$tf" plan -var-file=eks.tfvars -out=shared-eks.tfplan
 terraform -chdir="$tf" show shared-eks.tfplan
 ```
 
-With the four existing ECR and GitHub resources in state, expect 55 additions,
+With the four existing ECR and GitHub resources in state, expect 56 additions,
 zero changes and zero deletions. Review unexpected differences before proceeding.
 Keep saved plans, state and local inputs private. Regenerate the plan whenever
 the operator IP, account, configuration or state changes. Applying this stack
@@ -153,4 +153,4 @@ terraform -chdir="$tf" apply session.tfplan
 For restart, set `compute_enabled = true`, refresh the operator IP and
 repeat the plan, review and apply steps with a fresh plan. Refresh kubeconfig
 and [recreate the namespace and service account](mlflow-storage.md#cluster-setup)
-even if the cluster name is unchanged. Redeploy workloads separately.
+even if the cluster name is unchanged. [Redeploy MLflow](mlflow-storage.md#deploy-the-tracking-server) and any other workloads.
