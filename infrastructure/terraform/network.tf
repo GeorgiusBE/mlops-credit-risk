@@ -74,29 +74,9 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-resource "aws_eip" "nat" {
-  domain = "vpc"
-  tags   = merge(local.tags, { Name = "credit-risk-nat" })
-}
-
-# One zonal NAT keeps the lab's fixed cost down. Both private subnets rely on it.
-resource "aws_nat_gateway" "shared" {
-  allocation_id = aws_eip.nat.id
-  subnet_id     = aws_subnet.public["eu-north-1a"].id
-  tags          = merge(local.tags, { Name = "credit-risk" })
-
-  depends_on = [aws_route.internet, aws_route_table_association.public]
-}
-
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.shared.id
   tags   = merge(local.tags, { Name = "credit-risk-private" })
-}
-
-resource "aws_route" "egress" {
-  route_table_id         = aws_route_table.private.id
-  destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.shared.id
 }
 
 resource "aws_route_table_association" "private" {

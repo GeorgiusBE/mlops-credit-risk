@@ -542,8 +542,9 @@ persist in the mounted MLflow directory.
 ## Shared AWS infrastructure
 
 The Terraform root in `infrastructure/terraform` uses the `default` workspace
-in Stockholm. It includes the image registry, GitHub publishing permissions
-and a [shared VPC and EKS cluster](docs/shared-vpc-eks.md). Review the network
+in Stockholm. It includes the image registry, GitHub publishing permissions,
+a [shared VPC and EKS cluster](docs/shared-vpc-eks.md) and
+[MLflow storage and access](docs/mlflow-storage.md). Review the network
 design, operator access and recurring costs before any apply. The CI workflow
 does not run Terraform.
 
@@ -562,7 +563,7 @@ also manages the GitHub OIDC provider, a publishing role and its inline policy.
 [GitHub Actions](.github/workflows/ci.yml) publishes the tested serving image
 on successful pushes to `master`.
 
-Use Terraform 1.10 or later in the 1.x series and an authenticated AWS CLI
+Use Terraform 1.11 or later in the 1.x series and an authenticated AWS CLI
 profile. After preparing the ignored `infrastructure/state.s3.tfbackend`
 file, connect a clean checkout to the existing state from the repository root.
 

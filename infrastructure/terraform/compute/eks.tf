@@ -1,22 +1,3 @@
-variable "eks_admin" {
-  description = "Initial operator's IAM user or role ARN and single IPv4 address for kubectl."
-  type = object({
-    principal_arn = string
-    ipv4          = string
-  })
-  nullable = false
-
-  validation {
-    condition     = can(regex("^arn:aws:iam::[0-9]{12}:(user|role)/[A-Za-z0-9_+=,.@/-]+$", var.eks_admin.principal_arn))
-    error_message = "Use a permanent IAM role or user ARN, not a temporary STS session ARN."
-  }
-
-  validation {
-    condition     = can(cidrnetmask("${var.eks_admin.ipv4}/32"))
-    error_message = "Provide a single IPv4 address without a CIDR suffix."
-  }
-}
-
 resource "aws_cloudwatch_log_group" "eks" {
   name              = "/aws/eks/${local.cluster_name}/cluster"
   retention_in_days = 7
@@ -119,7 +100,7 @@ resource "aws_eks_node_group" "shared" {
   subnet_ids      = local.private_subnet_ids
   version         = aws_eks_cluster.shared.version
   ami_type        = "AL2023_x86_64_STANDARD"
-  instance_types  = ["t3.medium"]
+  instance_types  = ["t3.small"]
   capacity_type   = "ON_DEMAND"
   tags            = local.tags
 
@@ -136,9 +117,7 @@ resource "aws_eks_node_group" "shared" {
 
   depends_on = [
     aws_iam_role_policy_attachment.node,
-    aws_route_table_association.private,
     aws_route.egress,
-    aws_vpc_endpoint.s3,
     aws_eks_addon.cni,
     aws_eks_addon.proxy,
   ]
