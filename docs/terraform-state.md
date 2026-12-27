@@ -6,7 +6,7 @@ a different state object in the `default` workspace.
 | Terraform root | S3 key | Responsibility |
 | --- | --- | --- |
 | `infrastructure/bootstrap` | `bootstrap/terraform.tfstate` | Bucket, versioning, encryption, access controls and TLS policy |
-| `infrastructure/terraform` | `shared/terraform.tfstate` | ECR, GitHub OIDC, networking and EKS |
+| `infrastructure/terraform` | `shared/terraform.tfstate` | ECR, GitHub OIDC, networking, EKS and MLflow storage |
 
 An apply in the shared root cannot destroy the state bucket. The bootstrap
 root sets `prevent_destroy` on the bucket and disables forced deletion.
@@ -15,7 +15,7 @@ also remove Terraform's lifecycle protection.
 
 ## Connect an existing bucket
 
-Run commands from the repository root with Terraform 1.10 or newer in the
+Run commands from the repository root with Terraform 1.11 or newer in the
 1.x series. Use an AWS profile or temporary credentials. Never put access
 keys in a backend file. Terraform caches backend settings in `.terraform/`
 and can also embed them in saved plans.
