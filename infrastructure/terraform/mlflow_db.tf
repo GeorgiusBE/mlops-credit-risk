@@ -51,7 +51,7 @@ resource "aws_db_instance" "mlflow" {
   allocated_storage           = 20
   storage_encrypted           = true
   auto_minor_version_upgrade  = true
-  backup_retention_period     = 7
+  backup_retention_period     = 1
   deletion_protection         = true
   skip_final_snapshot         = false
   final_snapshot_identifier   = "credit-risk-mlflow-final"

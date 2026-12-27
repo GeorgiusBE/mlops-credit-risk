@@ -55,8 +55,8 @@ creator access is disabled. The ECR publishing role has no Kubernetes access.
 Use a separate deployment identity and a network path to the API before
 automating Helm deployments.
 
-The managed group starts with one on-demand x86 `t3.medium` worker running
-Amazon Linux 2023. The node uses IMDSv2 and a 20 GiB encrypted gp3 root disk.
+The managed group starts with one on-demand x86 `t3.small` worker running
+Amazon Linux 2023 with 2 GiB of memory. The node uses IMDSv2 and a 20 GiB encrypted gp3 root disk.
 The group allows one to two workers. Increasing the maximum alone does not
 enable automatic scaling. One worker is a single point of failure. Measure
 capacity before adding MLflow and concurrent application environments.
@@ -71,16 +71,16 @@ CloudWatch retains API, audit and authenticator logs for seven days.
 ## Estimated cost
 
 Approximate USD at 730 hours per month using the AWS Price List for Stockholm
-on 2026-12-25. These are incremental costs over the existing registry.
+on 2026-12-27. These are incremental costs over the existing registry.
 
 | Item | Rate | Monthly |
 | --- | ---: | ---: |
 | EKS standard support | $0.10/hour | $73.00 |
 | One NAT gateway | $0.046/hour | $33.58 |
 | One public IPv4 address | $0.005/hour | $3.65 |
-| One Linux t3.medium worker | $0.0432/hour | $31.54 |
+| One Linux t3.small worker | $0.0216/hour | $15.77 |
 | 20 GiB gp3 | $0.0836/GB-month | $1.67 |
-| **Compute and NAT subtotal** | | **$143.44** |
+| **Compute and NAT subtotal** | | **$127.67** |
 
 Add NAT data processing ($0.046/GB), applicable transfer charges, CPU credit
 charges, CloudWatch usage and taxes. Add the [persistent storage costs](mlflow-storage.md). Idle clusters and NAT gateways still incur hourly charges. Check

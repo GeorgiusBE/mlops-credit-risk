@@ -12,14 +12,14 @@ resources survive a [lab shutdown](shared-vpc-eks.md#shut-down-and-restart-the-l
 | EKS Pod Identity | Maps service account `mlflow` in namespace `mlflow` to IAM role `credit-risk-mlflow` |
 
 RDS uses one encrypted 20 GiB gp3 volume on a single-AZ `db.t4g.micro`,
-seven days of automated backups and deletion protection. Its subnet group
+one day of automated backups and deletion protection. Its subnet group
 spans `10.42.48.0/24` and `10.42.49.0/24` with VPC-local routing only.
 TCP 5432 accepts connections from the EKS cluster security group while
 compute is enabled. This is a cluster-wide network boundary. Database
 credentials and Kubernetes permissions control application access.
 
 Budget about $15/month for the running database and two secrets in addition
-to the [$143.44/month compute subtotal](shared-vpc-eks.md#estimated-cost)
+to the [$127.67/month compute subtotal](shared-vpc-eks.md#estimated-cost)
 when enabled. Storage, requests, backup overages, transfers, logs and taxes
 vary. Check [RDS pricing](https://aws.amazon.com/rds/postgresql/pricing/)
 and [Secrets Manager pricing](https://aws.amazon.com/secrets-manager/pricing/).
