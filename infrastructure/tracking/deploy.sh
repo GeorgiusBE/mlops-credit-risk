@@ -11,7 +11,7 @@ if [[ "$endpoint" != "$(kubectl config view --minify -o jsonpath='{.clusters[0].
 fi
 repo=$(tf -raw tracking_repository_url)
 digest=$(aws ecr describe-images --repository-name "${repo##*/}" \
-  --image-ids "imageTag=${TRACKING_TAG:-3.18.0-4}" --query 'imageDetails[0].imageDigest' --output text)
+  --image-ids "imageTag=${TRACKING_TAG:-3.18.0-5}" --query 'imageDetails[0].imageDigest' --output text)
 [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
 kubectl apply -f infrastructure/kubernetes/mlflow-access.yaml
 tf -json mlflow | helm upgrade --install mlflow infrastructure/tracking/chart \
