@@ -3,7 +3,8 @@ image: ""
 trackingUri: http://mlflow.mlflow.svc.cluster.local:5000
 model:
   name: credit-risk
-  alias: champion
+  # Required at deployment, e.g. --set-string model.version=1
+  version: ""
 api:
   replicas: 1
   resources:

@@ -9,9 +9,7 @@ kubectl config current-context
 helm upgrade --install credit-risk infrastructure/serving/chart \
   --namespace "$namespace" --create-namespace --set-string "image=$image" \
   --wait --timeout 8m "$@"
-kubectl -n "$namespace" rollout status deployment/credit-risk-api --timeout=90s
 kubectl -n "$namespace" rollout status deployment/credit-risk-ui --timeout=90s
 kubectl -n "$namespace" get pods -l app.kubernetes.io/instance=credit-risk \
   -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].imageID'
-kubectl -n "$namespace" logs -l app.kubernetes.io/instance=credit-risk,app.kubernetes.io/component=api \
-  --prefix --tail=-1 | grep -F 'Loaded ' | grep -F 'models:/'
+infrastructure/serving/verify-model.sh "$namespace"

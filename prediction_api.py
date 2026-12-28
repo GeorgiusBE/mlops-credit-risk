@@ -5,6 +5,7 @@ from datetime import date
 import logging
 from math import isinf
 import os
+import re
 from threading import Lock
 from typing import Annotated
 
@@ -102,11 +103,17 @@ def application_features(application):
         return add_history_features(clean_table(cases, report=False), histories).df()
 
 
-def registered_model_metadata(client, model_name, alias):
-    """Resolve the alias once and bind the model and input contract to that version."""
-    version = client.get_model_version_by_alias(model_name, alias)
+def registered_model_metadata(client, model_name, alias, *, model_version=None):
+    """Bind the model and input contract to one registry version."""
+    if model_version is None:
+        version = client.get_model_version_by_alias(model_name, alias)
+    else:
+        model_version = str(model_version)
+        if not re.fullmatch(r"[1-9][0-9]*", model_version):
+            raise ValueError("MODEL_VERSION must be a positive integer.")
+        version = client.get_model_version(model_name, model_version)
     if version.status != "READY" or not version.run_id:
-        raise ValueError(f"{model_name}@{alias} must point to a ready model version with a source run.")
+        raise ValueError(f"{model_name}/{version.version} must be ready and have a source run.")
     inputs = read_model_input_metadata(client, version.run_id)
     return {**inputs, "model_uri": f"models:/{version.name}/{version.version}"}
 
@@ -115,8 +122,11 @@ def registered_model_metadata(client, model_name, alias):
 async def lifespan(app):
     model_name = os.environ.get("MODEL_NAME", "credit-risk")
     alias = os.environ.get("MODEL_ALIAS", "champion")
+    model_version = os.environ.get("MODEL_VERSION")
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"))
-    frozen = registered_model_metadata(mlflow.MlflowClient(), model_name, alias)
+    frozen = registered_model_metadata(
+        mlflow.MlflowClient(), model_name, alias, model_version=model_version
+    )
     check_scoring_runtime(frozen)
     model = load_frozen_booster(frozen)
     empty = RawApplication(
@@ -134,7 +144,11 @@ async def lifespan(app):
     app.state.frozen = frozen
     app.state.model = model
     app.state.prediction_lock = Lock()
-    logging.getLogger("uvicorn.error").info("Loaded %s@%s from %s", model_name, alias, frozen["model_uri"])
+    logger = logging.getLogger("uvicorn.error")
+    if model_version is None:
+        logger.info("Loaded %s@%s from %s", model_name, alias, frozen["model_uri"])
+    else:
+        logger.info("Loaded %s", frozen["model_uri"])
     yield
 
 

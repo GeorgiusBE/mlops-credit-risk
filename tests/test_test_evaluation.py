@@ -84,10 +84,18 @@ def test_serving_keeps_resolved_registry_version_when_alias_moves(frozen_refit):
     client.set_registered_model_alias(name, "champion", second.version)
     restarted = registered_model_metadata(client, name, "champion")
 
+    pinned = registered_model_metadata(client, name, "champion", model_version=first.version)
+    assert pinned == loaded
     assert loaded["model_uri"] == f"models:/{name}/{first.version}"
     assert restarted["model_uri"] == f"models:/{name}/{second.version}"
     assert loaded["features"] == restarted["features"] == ["amount", "industry"]
     assert evaluation.load_frozen_booster(loaded).feature_name() == loaded["features"]
+
+
+@pytest.mark.parametrize("invalid", ["", "0", "-1", "champion", "1.5"])
+def test_invalid_model_version_never_falls_back_to_alias(invalid):
+    with pytest.raises(ValueError, match="MODEL_VERSION"):
+        registered_model_metadata(None, "credit-risk", "champion", model_version=invalid)
 
 
 def test_scores_only_test_rows_without_retraining_and_publishes_model_metrics(frozen_refit, monkeypatch):

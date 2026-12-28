@@ -2,6 +2,10 @@
 {{- if not (regexMatch "^.+@sha256:[0-9a-f]{64}$" $image) -}}
 {{- fail "Use a SHA-256 digest for the serving image" -}}
 {{- end }}
+{{- $version := .Values.model.version | toString }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $version) }}
+{{- fail "Set model.version to a positive MLflow version with --set-string model.version=N" }}
+{{- end }}
 {{- range $component := list "api" "ui" }}
 {{- $config := index $.Values $component }}
 {{- $api := eq $component "api" }}
@@ -51,8 +55,8 @@ spec:
               value: {{ $.Values.trackingUri | quote }}
             - name: MODEL_NAME
               value: {{ $.Values.model.name | quote }}
-            - name: MODEL_ALIAS
-              value: {{ $.Values.model.alias | quote }}
+            - name: MODEL_VERSION
+              value: {{ $version | quote }}
             {{- else }}
             - name: PREDICTION_API_URL
               value: "http://{{ $.Release.Name }}-api:8000"
