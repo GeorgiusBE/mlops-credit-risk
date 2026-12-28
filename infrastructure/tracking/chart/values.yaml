@@ -1,0 +1,6 @@
+# Pass Terraform's mlflow output as a values file and supply the ECR image by digest.
+image: ""
+database_host: ""
+application_secret: ""
+artifacts_destination: ""
+service_account: mlflow
