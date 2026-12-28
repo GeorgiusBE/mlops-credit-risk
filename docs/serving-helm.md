@@ -1,5 +1,7 @@
 # Serving on Kubernetes
 
+For optional HTTPS access from approved client IPs, see [Streamlit ALB](streamlit-alb.md).
+
 Install the [credit-risk chart](../infrastructure/serving/chart) once per
 namespace. Each release owns two Deployments, two ClusterIP Services and two
 ingress policies. A browser connects to Streamlit through port forwarding.
