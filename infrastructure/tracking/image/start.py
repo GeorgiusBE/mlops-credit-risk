@@ -1,20 +1,12 @@
-"""Resolve the application login with EKS Pod Identity at startup."""
+"""Start MLflow with the PostgreSQL login injected by Kubernetes."""
 
-import json
 import os
 import sys
 
-import boto3
-
-secret = boto3.client("secretsmanager").get_secret_value(
-    SecretId=os.environ["DB_SECRET"]
-)
-login = json.loads(secret["SecretString"])
-if login["username"] != "mlflow":
-    raise ValueError("Unexpected database user")
+if os.environ["PGUSER"] != "mlflow" or not os.environ["PGPASSWORD"]:
+    raise ValueError("Invalid MLflow database login")
 
 # libpq reads the password separately from the SQLAlchemy URL.
-os.environ["PGPASSWORD"] = login["password"]
 os.environ["MLFLOW_BACKEND_STORE_URI"] = (
     f"postgresql://mlflow@{os.environ['DB_HOST']}:5432/mlflow"
     "?sslmode=verify-full&sslrootcert=/etc/rds.pem"
