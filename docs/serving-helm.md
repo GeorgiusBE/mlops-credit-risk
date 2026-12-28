@@ -18,15 +18,18 @@ API through MLflow's NetworkPolicy. That rule grants network access to
 the entire MLflow service, including writes. Only trusted users should be
 allowed to create or label pods in these namespaces.
 
-From the repository root select a tested commit published by CI. The example
-uses a known serving image. Both components run the same immutable digest.
+Check out a tested master commit published by CI and run from the repository
+root. Both components run the same immutable digest.
 
 ```bash
 export AWS_PROFILE=credit-risk AWS_REGION=eu-north-1
 kubectl config current-context
 repo=$(terraform -chdir=infrastructure/terraform output -raw repository_url)
-digest=sha256:b053839839299160d9e1175e9e2b298af0f34fc8899ed81c95344347a59577ff
-infrastructure/serving/deploy.sh dev "$repo@$digest"
+# Use a master commit published by CI that includes MODEL_VERSION support.
+digest=$(aws ecr describe-images --repository-name credit-risk-app \
+  --image-ids "imageTag=$(git rev-parse HEAD)" --query 'imageDetails[0].imageDigest' --output text)
+version=1  # Replace with the approved MLflow version for this namespace.
+infrastructure/serving/deploy.sh dev "$repo@$digest" --set-string "model.version=$version"
 infrastructure/serving/smoke.sh dev
 kubectl -n dev port-forward service/credit-risk-ui 8501:8501
 ```
@@ -39,22 +42,33 @@ The smoke test sends a synthetic application from the UI pod to FastAPI.
 
 ## Releases and promotion
 
-Save the deployment output with the Helm revision. It lists the running
-image and the model version resolved by FastAPI. The default alias is
-`credit-risk@champion`. A restarted API resolves that alias again.
-For a repeatable release, create and retain a separate MLflow alias for
-the selected version and pass `--set-string model.alias=<release-alias>`.
-After a deliberate alias change, restart the API and repeat the smoke test.
+Chart 0.3.0 requires an explicit positive model version. Use a matching
+serving image on the first upgrade. Older images ignore `MODEL_VERSION`
+and silently follow the alias. Local development still defaults to
+`champion` when `MODEL_VERSION` is unset.
+
+Record the image digest, chart version and loaded model URI per namespace
+outside EKS before shutdown. Reuse that record when recreating the cluster.
+Keep the registered versions and their source artifacts available.
+
+Moving `champion` alone leaves existing and replacement Pods pinned.
+For an existing 0.3.0 release, pass the approved version to Helm to promote
+or roll back the model while retaining the image and Ingress settings.
+A future promotion job can supply this number directly from MLflow.
 
 ```bash
+version=2  # Example approved version
+helm upgrade credit-risk infrastructure/serving/chart -n dev --reuse-values \
+  --set-string "model.version=$version" --wait --timeout 8m
+infrastructure/serving/verify-model.sh dev
+infrastructure/serving/smoke.sh dev
 helm history credit-risk -n dev
-helm package infrastructure/serving/chart --destination /tmp
 ```
 
-Bump Chart.yaml's version for chart changes. To roll back the Kubernetes
-configuration use `helm rollback credit-risk REVISION -n dev --wait`.
-If the alias moved, independently restore the desired MLflow version and
-restart the API. Recreate updates interrupt service on the small lab worker.
+Only the API Pod template changes for a model-only upgrade. The lab uses
+Recreate, so scoring pauses while the replacement starts. For a full
+rollback to an earlier pinned release, use
+`helm rollback credit-risk REVISION -n dev --wait`.
 
 For a future prod release, review node capacity, authentication and MLflow
 permissions first. Use a separate tracking endpoint via `trackingUri` or

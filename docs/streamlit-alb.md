@@ -26,10 +26,13 @@ Review CRD upgrades before changing the controller version.
 export AWS_PROFILE=credit-risk AWS_REGION=eu-north-1
 infrastructure/alb/install.sh
 repo=$(terraform -chdir=infrastructure/terraform output -raw repository_url)
-digest=sha256:697a9a28a0b109d31e19da5f6d3bad06b194eb7833211f2c2b05e2e1a8cc3480
+# Use a master commit published by CI that includes MODEL_VERSION support.
+digest=$(aws ecr describe-images --repository-name credit-risk-app \
+  --image-ids "imageTag=$(git rev-parse HEAD)" --query 'imageDetails[0].imageDigest' --output text)
+version=1  # Replace with the approved MLflow version for this namespace.
 cert=$(infrastructure/alb/dev-certificate.sh)
 ip=$(curl -4fsS https://checkip.amazonaws.com)
-infrastructure/serving/deploy.sh dev "$repo@$digest" \
+infrastructure/serving/deploy.sh dev "$repo@$digest" --set-string "model.version=$version" \
   --set ingress.enabled=true --set-string "ingress.certificateArn=$cert" \
   --set-string "ingress.clientCidrs[0]=$ip/32"
 kubectl -n dev wait --for=jsonpath='{.status.loadBalancer.ingress[0].hostname}' ingress/credit-risk-ui --timeout=5m
