@@ -9,7 +9,7 @@ resources survive a [lab shutdown](shared-vpc-eks.md#shut-down-and-restart-the-l
 | Private versioned S3 bucket | MLflow artifact files under `artifacts/`, separate from Terraform state |
 | PostgreSQL 17 on RDS | Runs, experiments and model registry metadata in database `mlflow` |
 | Secrets Manager | RDS-managed administrator login and separate application login |
-| EKS Pod Identity | Maps service account `mlflow` in namespace `mlflow` to IAM role `credit-risk-mlflow` |
+| EKS Pod Identity | Separate roles for MLflow artifact access and External Secrets Operator (ESO) credential reads |
 
 RDS uses one encrypted 20 GiB gp3 volume on a single-AZ `db.t4g.micro`,
 one day of automated backups and deletion protection. Its subnet group
@@ -42,8 +42,39 @@ terraform -chdir=infrastructure/terraform output -json mlflow
 Only trusted operators should be able to launch pods in this namespace.
 Pods using the service account can list the artifacts prefix, read, upload,
 abort multipart uploads and delete current artifacts. S3 keeps older versions.
-The role can read only the application secret. The GitHub publisher needs
+The MLflow role has no Secrets Manager permissions. The GitHub publisher needs
 no database or artifact permissions.
+
+## How database credentials reach the pod
+
+The deployment script installs the pinned ESO Helm chart in
+`external-secrets` and waits for the CRDs. Its controller runs as
+`external-secrets/external-secrets` with a dedicated EKS Pod Identity role.
+Terraform creates that association and role with the compute stack. AWS
+permissions allow reads of only the application login. The namespaced
+`SecretStore` uses the controller's default AWS SDK credentials.
+
+The [ExternalSecret](../infrastructure/tracking/chart/templates/secrets.yaml)
+refreshes the username and password hourly into the `mlflow-postgres`
+Kubernetes Secret. The Deployment injects these as `PGUSER` and `PGPASSWORD`.
+Helm receives only the secret ARN. The administrator login stays outside
+Kubernetes. Removing the MLflow release removes its owned secret. The
+source in Secrets Manager persists.
+
+The operator's Kubernetes permissions are scoped to `mlflow`. Restrict
+access to Secrets, workload creation and ESO resources in this namespace.
+The operator can read Secrets there, and anyone who can create pods there
+can mount the application login. Review access before extending this to
+another namespace. The lab uses a single controller without the optional
+admission webhook or certificate controller.
+
+Check synchronization without displaying credentials.
+
+```bash
+kubectl -n external-secrets get deployment external-secrets
+kubectl -n mlflow get secretstore,externalsecret
+kubectl -n mlflow get secret mlflow-postgres
+```
 
 ## Initialize PostgreSQL
 
@@ -60,13 +91,26 @@ verifier for the application password. It grants the application login
 CONNECT and schema USAGE and CREATE, then rolls back a test write. The
 relay receives no AWS secrets. The database login survives cluster recreation.
 To rotate the application password, increment `secret_string_wo_version`,
-apply Terraform, rerun the script and restart consumers in a maintenance window.
+apply Terraform and rerun the bootstrap script during a maintenance window.
+ESO synchronizes the stored login but does not change the database password.
+For a running lab, trigger a refresh and verify that the ExternalSecret
+refresh time advances and its status is Ready before restarting MLflow.
+Existing environment variables update only when the pod is replaced.
+
+```bash
+kubectl -n mlflow annotate externalsecret mlflow-postgres force-sync="$(date +%s)" --overwrite
+kubectl -n mlflow get externalsecret mlflow-postgres -w
+# Once synchronized, stop the watch with Ctrl-C.
+kubectl -n mlflow rollout restart deployment/mlflow
+kubectl -n mlflow rollout status deployment/mlflow
+```
 
 ## Deploy the tracking server
 
 The [Helm chart](../infrastructure/tracking/chart) runs MLflow 3.18.0 as one
-non-root pod using the existing service account. Its startup script retrieves
-the application password from Secrets Manager. PostgreSQL connections use
+non-root pod using the existing service account. Use image tag
+`3.18.0-6` or a compatible later build. Older images require direct Secrets
+Manager access. PostgreSQL connections use
 hostname-verified TLS. Clients use the server as an artifact proxy and need
 no direct S3 credentials.
 

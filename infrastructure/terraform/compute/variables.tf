@@ -17,6 +17,7 @@ variable "private_route_table_id" { type = string }
 variable "mlflow_namespace" { type = string }
 variable "mlflow_service_account" { type = string }
 variable "mlflow_role_arn" { type = string }
+variable "application_secret_arn" { type = string }
 variable "database_sg_id" { type = string }
 
 locals {

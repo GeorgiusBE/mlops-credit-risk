@@ -46,12 +46,6 @@ resource "aws_iam_role_policy" "mlflow" {
           "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"
         ]
         Resource = "${aws_s3_bucket.mlflow.arn}/${local.mlflow_prefix}/*"
-      },
-      {
-        Sid      = "ReadApplicationLogin"
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-        Resource = aws_secretsmanager_secret.mlflow.arn
       }
     ]
   })

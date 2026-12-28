@@ -36,6 +36,7 @@ module "compute" {
   private_route_table_id = aws_route_table.private.id
   mlflow_namespace       = local.mlflow_namespace
   mlflow_service_account = local.mlflow_service_account
+  application_secret_arn = aws_secretsmanager_secret.mlflow.arn
   mlflow_role_arn        = aws_iam_role.mlflow.arn
   database_sg_id         = aws_security_group.mlflow_db.id
 

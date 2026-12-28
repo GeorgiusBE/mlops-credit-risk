@@ -35,8 +35,16 @@ spec:
               value: "1"
             - name: DB_HOST
               value: {{ required "Missing RDS hostname" .Values.database_host | quote }}
-            - name: DB_SECRET
-              value: {{ required "Missing application secret ARN" .Values.application_secret | quote }}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-postgres
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mlflow-postgres
+                  key: password
             - name: ARTIFACTS_DESTINATION
               value: {{ required "Missing S3 destination" .Values.artifacts_destination | quote }}
             - name: MLFLOW_SQLALCHEMYSTORE_POOL_SIZE

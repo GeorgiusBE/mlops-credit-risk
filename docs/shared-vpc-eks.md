@@ -115,7 +115,7 @@ terraform -chdir="$tf" plan -var-file=eks.tfvars -out=shared-eks.tfplan
 terraform -chdir="$tf" show shared-eks.tfplan
 ```
 
-With the four existing ECR and GitHub resources in state, expect 56 additions,
+With the four existing ECR and GitHub resources in state, expect 59 additions,
 zero changes and zero deletions. Review unexpected differences before proceeding.
 Keep saved plans, state and local inputs private. Regenerate the plan whenever
 the operator IP, account, configuration or state changes. Applying this stack
