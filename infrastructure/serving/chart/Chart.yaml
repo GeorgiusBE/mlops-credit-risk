@@ -1,0 +1,5 @@
+apiVersion: v2
+name: credit-risk
+description: FastAPI credit risk scoring and Streamlit application
+type: application
+version: 0.1.0
