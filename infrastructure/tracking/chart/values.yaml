@@ -4,3 +4,5 @@ database_host: ""
 application_secret: ""
 artifacts_destination: ""
 service_account: mlflow
+# Only these namespaces may send traffic from prediction API pods.
+servingNamespaces: [dev]

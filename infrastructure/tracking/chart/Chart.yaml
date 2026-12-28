@@ -1,5 +1,5 @@
 apiVersion: v2
 name: credit-risk-tracking
 description: Private MLflow tracking server for the shared credit-risk lab
-version: 0.2.0
+version: 0.3.0
 appVersion: "3.18.0"

@@ -541,6 +541,8 @@ persist in the mounted MLflow directory.
 
 ## Shared AWS infrastructure
 
+See [Deploy FastAPI and Streamlit with Helm](docs/serving-helm.md) for the dev release.
+
 The Terraform root in `infrastructure/terraform` uses the `default` workspace
 in Stockholm. It includes the image registry, GitHub publishing permissions,
 a [shared VPC and EKS cluster](docs/shared-vpc-eks.md) and

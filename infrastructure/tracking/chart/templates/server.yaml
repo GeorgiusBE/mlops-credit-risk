@@ -100,7 +100,7 @@ spec:
     - port: 5000
       targetPort: http
 ---
-# Only allow pod clients from this trusted namespace. Operators use port-forward.
+# Local workloads and selected prediction APIs. Operators use port-forward.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -113,6 +113,15 @@ spec:
   ingress:
     - from:
         - podSelector: {}
+        {{- range .Values.servingNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: credit-risk
+              app.kubernetes.io/component: api
+        {{- end }}
       ports:
         - protocol: TCP
           port: 5000

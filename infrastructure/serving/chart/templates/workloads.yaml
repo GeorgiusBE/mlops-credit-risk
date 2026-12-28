@@ -1,0 +1,103 @@
+{{- $image := required "Set image to repository@sha256:digest" .Values.image -}}
+{{- if not (regexMatch "^.+@sha256:[0-9a-f]{64}$" $image) -}}
+{{- fail "Use a SHA-256 digest for the serving image" -}}
+{{- end }}
+{{- range $component := list "api" "ui" }}
+{{- $config := index $.Values $component }}
+{{- $api := eq $component "api" }}
+{{- $name := printf "%s-%s" $.Release.Name $component }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: {{ $config.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: &labels
+      app.kubernetes.io/name: credit-risk
+      app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $component }}
+          image: {{ $image | quote }}
+          {{- if not $api }}
+          command: ["python", "-m", "streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ ternary 8000 8501 $api }}
+          env:
+            - name: HOME
+              value: /tmp
+            - name: OMP_NUM_THREADS
+              value: "1"
+            - name: OPENBLAS_NUM_THREADS
+              value: "1"
+            {{- if $api }}
+            - name: MLFLOW_TRACKING_URI
+              value: {{ $.Values.trackingUri | quote }}
+            - name: MODEL_NAME
+              value: {{ $.Values.model.name | quote }}
+            - name: MODEL_ALIAS
+              value: {{ $.Values.model.alias | quote }}
+            {{- else }}
+            - name: PREDICTION_API_URL
+              value: "http://{{ $.Release.Name }}-api:8000"
+            {{- end }}
+          resources: {{ toYaml $config.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet: &health
+              port: http
+              path: {{ ternary "/predict/options" "/_stcore/health" $api }}
+            failureThreshold: 60
+            periodSeconds: 5
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: *health
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: *health
+            periodSeconds: 30
+            timeoutSeconds: 5
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: credit-risk
+    app.kubernetes.io/instance: {{ $.Release.Name | quote }}
+    app.kubernetes.io/component: {{ $component }}
+  ports:
+    - name: http
+      port: {{ ternary 8000 8501 $api }}
+      targetPort: http
+{{- end }}
