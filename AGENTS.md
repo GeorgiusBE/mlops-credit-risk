@@ -5,6 +5,19 @@ probabilities through FastAPI, and collects application inputs through Streamlit
 MLflow tracks experiments and supplies the registered model and its feature
 metadata at API startup. DVC versions the training inputs.
 
+## Codebase navigation
+
+- Use the CodeGraph MCP server as the primary tool for repository navigation.
+  First check server availability and confirm the index reflects the current
+  checkout. Refresh a stale index when possible.
+- Before exploring files manually, query CodeGraph for relevant functions,
+  classes, dependencies, call chains and Terraform resources.
+- Retrieve only the source needed for the task. Read relevant file sections
+  directly before editing or when more context is needed.
+- If CodeGraph is unavailable, stale or unable to resolve a query, fall back
+  to targeted searches and file reads. Avoid broad directory scans, repeated
+  searches and unrelated files. Preserve accuracy, completeness and code quality.
+
 ## Local workflow
 
 - Run commands from the repository root. Follow the [README](README.md) for
