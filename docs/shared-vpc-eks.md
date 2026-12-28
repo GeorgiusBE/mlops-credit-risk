@@ -115,7 +115,7 @@ terraform -chdir="$tf" plan -var-file=eks.tfvars -out=shared-eks.tfplan
 terraform -chdir="$tf" show shared-eks.tfplan
 ```
 
-With the four existing ECR and GitHub resources in state, expect 59 additions,
+With the four existing ECR and GitHub resources in state, expect 62 additions,
 zero changes and zero deletions. Review unexpected differences before proceeding.
 Keep saved plans, state and local inputs private. Regenerate the plan whenever
 the operator IP, account, configuration or state changes. Applying this stack
@@ -127,6 +127,8 @@ Do not destroy the entire Terraform root to remove compute. It also owns the
 registry and GitHub authentication resources.
 
 ## Shut down and restart the lab
+
+If Streamlit Ingress is enabled, [remove the dev ALB](streamlit-alb.md#shutdown) before disabling compute.
 
 Change `compute_enabled` in the ignored `eks.tfvars` to `false` between
 sessions. Keep the operator settings. First export any unsaved Kubernetes

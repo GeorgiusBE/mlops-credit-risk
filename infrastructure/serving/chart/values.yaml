@@ -14,3 +14,10 @@ ui:
   resources:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {memory: 384Mi}
+ingress:
+  enabled: false
+  certificateArn: ""
+  # Each entry is an approved client IPv4 address with a /32 prefix.
+  clientCidrs: []
+  # Public subnet ranges used by ALB nodes to contact the UI pods.
+  albSubnetCidrs: ["10.42.0.0/24", "10.42.1.0/24"]

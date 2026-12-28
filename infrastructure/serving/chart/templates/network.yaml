@@ -28,4 +28,16 @@ spec:
       app.kubernetes.io/instance: {{ .Release.Name | quote }}
       app.kubernetes.io/component: ui
   policyTypes: [Ingress]
+  {{- if .Values.ingress.enabled }}
+  ingress:
+    - from:
+        {{- range required "Specify the public ALB subnet ranges" .Values.ingress.albSubnetCidrs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - port: 8501
+          protocol: TCP
+  {{- else }}
   ingress: []
+  {{- end }}

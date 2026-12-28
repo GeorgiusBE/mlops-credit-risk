@@ -1,0 +1,12 @@
+# One controller for the lab's single worker. Only Ingress is used here.
+replicaCount: 1
+serviceAccount:
+  name: aws-load-balancer-controller
+enableServiceMutatorWebhook: false
+enableShield: false
+enableWaf: false
+enableWafv2: false
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
