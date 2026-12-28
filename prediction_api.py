@@ -122,9 +122,10 @@ def registered_model_metadata(client, model_name, alias, *, model_version=None):
 async def lifespan(app):
     model_name = os.environ.get("MODEL_NAME", "credit-risk")
     alias = os.environ.get("MODEL_ALIAS", "champion")
+    model_version = os.environ.get("MODEL_VERSION")
     mlflow.set_tracking_uri(os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000"))
     frozen = registered_model_metadata(
-        mlflow.MlflowClient(), model_name, alias, model_version=os.environ.get("MODEL_VERSION")
+        mlflow.MlflowClient(), model_name, alias, model_version=model_version
     )
     check_scoring_runtime(frozen)
     model = load_frozen_booster(frozen)
@@ -143,7 +144,11 @@ async def lifespan(app):
     app.state.frozen = frozen
     app.state.model = model
     app.state.prediction_lock = Lock()
-    logging.getLogger("uvicorn.error").info("Loaded %s", frozen["model_uri"])
+    logger = logging.getLogger("uvicorn.error")
+    if model_version is None:
+        logger.info("Loaded %s@%s from %s", model_name, alias, frozen["model_uri"])
+    else:
+        logger.info("Loaded %s", frozen["model_uri"])
     yield
 
 
