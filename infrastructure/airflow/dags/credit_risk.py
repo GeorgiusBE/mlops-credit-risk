@@ -32,7 +32,7 @@ def resources(*, writer=False, memory="2Gi", disk="6Gi"):
 
 
 @task(multiple_outputs=False)
-def job(operation, **inputs):
+def job(operation, inputs):
     params = get_current_context()["params"]
     if operation == "prepare":
         inputs["validate_only"] = params["validate_only"]
@@ -55,7 +55,7 @@ def job(operation, **inputs):
 
 def run(operation, *, memory="2Gi", disk="6Gi", writer=False, **inputs):
     return job.override(task_id=operation, executor_config=resources(
-        memory=memory, disk=disk, writer=writer))(operation, **inputs)
+        memory=memory, disk=disk, writer=writer))(operation, inputs)
 
 
 @task(multiple_outputs=False)

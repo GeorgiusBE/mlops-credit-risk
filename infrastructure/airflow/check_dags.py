@@ -1,4 +1,5 @@
 """Offline Airflow import, serialization, task dependency and worker identity checks."""
+import inspect
 import sys
 from airflow.dag_processing.dagbag import DagBag
 from airflow.serialization.serialized_objects import DagSerialization
@@ -21,5 +22,10 @@ for dag_id, tasks in expected.items():
     for task in dag.tasks:
         pod = task.executor_config.get("pod_override")
         if pod:
+            # Airflow injects the entire execution context into **kwargs.
+            parameters = inspect.signature(task.python_callable).parameters
+            assert list(parameters) == ["operation", "inputs"]
+            assert parameters["inputs"].kind == inspect.Parameter.POSITIONAL_OR_KEYWORD
+            assert isinstance(task.op_args[1], dict)
             assert pod.spec.service_account_name == ("dvc-writer" if task.task_id == "prepare" else "dvc-reader")
     print(dag_id, len(tasks), "tasks")

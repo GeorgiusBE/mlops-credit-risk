@@ -36,8 +36,9 @@ locals {
 
 resource "aws_autoscaling_group_tag" "training" {
   for_each = var.airflow_enabled ? {
-    "label/workload" = "training"
-    "taint/workload" = "training:NoSchedule"
+    "label/workload"              = "training"
+    "taint/workload"              = "training:NoSchedule"
+    "resources/ephemeral-storage" = "40Gi"
   } : {}
   autoscaling_group_name = local.training_asg
   tag {

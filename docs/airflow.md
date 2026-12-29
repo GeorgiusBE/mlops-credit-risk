@@ -85,6 +85,9 @@ Secrets](mlflow-storage.md) before installing Airflow. The database setup
 uses a temporary relay and requires operator access to RDS credentials.
 Run it on initial setup and after rotating the application password.
 Never store these credentials in Helm values.
+Airflow uses a separate namespace-scoped External Secrets controller.
+Its Pod Identity role reads the Airflow runtime secret. The MLflow
+controller keeps its own role and access to the MLflow secret.
 
 ```bash
 export AWS_PROFILE=credit-risk AWS_REGION=eu-north-1
