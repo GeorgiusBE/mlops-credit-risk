@@ -100,7 +100,7 @@ resource "aws_eks_node_group" "shared" {
   subnet_ids      = local.private_subnet_ids
   version         = aws_eks_cluster.shared.version
   ami_type        = "AL2023_x86_64_STANDARD"
-  instance_types  = [var.airflow_enabled ? "t3.large" : "t3.small"]
+  instance_types  = [var.airflow_enabled ? "m7i-flex.large" : "t3.small"]
   capacity_type   = "ON_DEMAND"
   tags            = local.tags
 

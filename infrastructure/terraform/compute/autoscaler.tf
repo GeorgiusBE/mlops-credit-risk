@@ -6,7 +6,7 @@ resource "aws_eks_node_group" "training" {
   subnet_ids      = local.private_subnet_ids
   version         = aws_eks_cluster.shared.version
   ami_type        = "AL2023_x86_64_STANDARD"
-  instance_types  = ["t3.xlarge"]
+  instance_types  = ["m7i-flex.large"]
   capacity_type   = "ON_DEMAND"
   tags            = local.tags
   labels          = { workload = "training" }

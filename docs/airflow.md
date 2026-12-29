@@ -72,9 +72,11 @@ Follow the [shared lab](shared-vpc-eks.md) procedure with
 `airflow_enabled = true` and `compute_enabled = true` in the ignored
 `eks.tfvars`. Review the Terraform plan before applying. The training ASG
 uses a dedicated workload label and taint. Cluster Autoscaler controls
-only that group. It can create one on-demand t3.xlarge when an ML Pod is
-pending. The t3.large general node hosts the control services and human
+only that group. It can create one on-demand m7i-flex.large when an ML Pod is
+pending. The m7i-flex.large general node hosts the control services and human
 review tasks. Both node groups use encrypted 50 GiB root disks.
+These types are eligible on the current AWS Free plan. Heavy tasks have
+a 6 GiB memory limit. Profile full datasets before relying on that budget.
 The EKS control plane, NAT, general node, database, images, secrets,
 storage and network usage can incur charges even with zero training nodes.
 

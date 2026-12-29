@@ -82,16 +82,16 @@ with DAG("credit_risk_data_preparation", params={
     "validate_only": Param(False, type="boolean", description="Verify DVC and MLflow access without preprocessing"),
 }, **COMMON) as preparation:
     source = run("inspect_source")
-    run("prepare", source=source, writer=True, memory="9Gi", disk="24Gi")
+    run("prepare", source=source, writer=True, memory="6Gi", disk="24Gi")
 
 with DAG("credit_risk_feature_selection", params={
     "snapshot": Param("bundled", type="string", pattern=SNAPSHOT),
 }, **COMMON) as selection:
-    screen = run("screen", snapshot="{{ params.snapshot }}", memory="7Gi")
+    screen = run("screen", snapshot="{{ params.snapshot }}", memory="6Gi")
     groups = review.override(task_id="review_groups")(screen, "Select at least two groups for joint removal", True, minimum=2)
-    joint = run("joint", review=groups, memory="7Gi")
+    joint = run("joint", review=groups, memory="6Gi")
     shortlist = review.override(task_id="review_joint")(joint, "Select configurations for temporal validation", True)
-    temporal = run("temporal", review=shortlist, memory="8Gi")
+    temporal = run("temporal", review=shortlist, memory="6Gi")
     chosen = review.override(task_id="choose_features")(temporal, "Choose the approved feature set", False)
     approved = run("save_selection", review=chosen)
     TriggerDagRunOperator(task_id="start_training", trigger_dag_id=TRAINING,
@@ -107,7 +107,7 @@ with DAG(TRAINING, params={
     "mature_labels": Param(False, type="boolean"),
 }, **COMMON) as training:
     trained = run("train", snapshot="{{ params.snapshot }}", approval="{{ params.approval }}",
-                  memory="9Gi")
+                  memory="6Gi")
     evaluated = run("evaluate_candidate", trained=trained, memory="6Gi")
     registered = run("register", trained=evaluated)
     report = run("compare", candidate=registered, memory="6Gi")
