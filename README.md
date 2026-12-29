@@ -545,6 +545,7 @@ persist in the mounted MLflow directory.
 ## Shared AWS infrastructure
 
 See [Deploy FastAPI and Streamlit with Helm](docs/serving-helm.md) for the dev release.
+See [Airflow on EKS](docs/airflow.md) for preprocessing, feature review, training and model promotion.
 
 The Terraform root in `infrastructure/terraform` uses the `default` workspace
 in Stockholm. It includes the image registry, GitHub publishing permissions,

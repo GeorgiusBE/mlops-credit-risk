@@ -82,7 +82,7 @@ resource "aws_launch_template" "worker" {
     ebs {
       encrypted             = true
       volume_type           = "gp3"
-      volume_size           = 20
+      volume_size           = var.airflow_enabled ? 50 : 20
       delete_on_termination = true
     }
   }
@@ -100,7 +100,7 @@ resource "aws_eks_node_group" "shared" {
   subnet_ids      = local.private_subnet_ids
   version         = aws_eks_cluster.shared.version
   ami_type        = "AL2023_x86_64_STANDARD"
-  instance_types  = ["t3.small"]
+  instance_types  = [var.airflow_enabled ? "m7i-flex.large" : "t3.small"]
   capacity_type   = "ON_DEMAND"
   tags            = local.tags
 
@@ -112,7 +112,7 @@ resource "aws_eks_node_group" "shared" {
   scaling_config {
     min_size     = 1
     desired_size = 1
-    max_size     = 2
+    max_size     = var.airflow_enabled ? 1 : 2
   }
 
   depends_on = [

@@ -97,7 +97,7 @@ def selected_features(config, inventory_path):
     decision = config["feature_selection"]
     exclusions = decision["excluded_features"]
     if (decision.get("selection_method") != "human" or not isinstance(exclusions, list) or
-            not exclusions or not all(isinstance(name, str) for name in exclusions) or
+            (not exclusions and decision.get("name") != "all_eligible") or not all(isinstance(name, str) for name in exclusions) or
             len(exclusions) != len(set(exclusions)) or not set(exclusions) <= set(eligible)):
         raise ValueError("Feature exclusions must be an explicit human choice of distinct eligible inputs.")
     features = [name for name in eligible if name not in exclusions]

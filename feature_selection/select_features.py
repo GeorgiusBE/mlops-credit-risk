@@ -137,11 +137,11 @@ def run_study(data, config, threads, run_name, *, method="group_ablation", neste
     return {"run_id": study.info.run_id, "results": results, "comparison": comparison}
 
 
-def main():
+def main(argv=None):
     """Inspect a feature plan or execute it using the shared study runner."""
     parser = baseline.make_parser(__doc__)
     parser.add_argument("--dry-run", action="store_true", help="Inspect feature sets without training or logging.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.threads < 1:
         parser.error("--threads must be at least 1.")
     config = baseline.load_config(args.config)
@@ -157,7 +157,7 @@ def main():
     mlflow.set_experiment(args.experiment_name)
     data = baseline.load_training_data(args.processed_dir, config, args.threads)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    run_study(data, config, args.threads, args.run_name or f"group-ablation-{timestamp}")
+    return run_study(data, config, args.threads, args.run_name or f"group-ablation-{timestamp}")
 
 
 if __name__ == "__main__":
