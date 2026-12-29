@@ -26,7 +26,7 @@ resource "aws_iam_role_policy" "external_secrets" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
-      Resource = var.application_secret_arn
+      Resource = compact([var.application_secret_arn, var.airflow_secret])
     }]
   })
 }

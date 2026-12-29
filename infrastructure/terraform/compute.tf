@@ -28,6 +28,9 @@ module "compute" {
   count  = var.compute_enabled ? 1 : 0
 
   eks_admin              = var.eks_admin
+  airflow_enabled        = var.airflow_enabled
+  airflow_secret         = one(aws_secretsmanager_secret.airflow[*].arn)
+  dvc_bucket_arn         = aws_s3_bucket.dvc.arn
   aws_account_id         = var.aws_account_id
   cluster_name           = local.cluster_name
   tags                   = local.tags

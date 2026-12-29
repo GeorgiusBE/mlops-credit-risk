@@ -346,7 +346,7 @@ def log_plots(combinations_table, details, window_results, reference_name):
         mlflow.log_artifact(str(path))
 
 
-def main():
+def main(argv=None):
     """Run joint review or temporal validation with a human-provided shortlist.
 
     Joint review stops after logging comparisons. Temporal validation requires
@@ -361,7 +361,7 @@ def main():
     parser.add_argument("--candidate-groups", nargs="+", help="Groups you choose after group ablation, with or without the without_ prefix; generates their joint combinations.")
     parser.add_argument("--candidates", nargs="+", help="Configuration names for temporal validation, with or without the without_ prefix; overrides the config list.")
     parser.add_argument("--dry-run", action="store_true", help="Inspect without training or logging runs; may read MLflow metadata when a joint study ID is supplied.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.threads < 1:
         parser.error("--threads must be at least 1.")
     config = baseline.load_config(args.config)
@@ -478,7 +478,7 @@ def main():
             print(f"Joint review study: {study.info.run_id}")
             print("Review combination_comparison.json and joint_removal_deltas.png before choosing candidates.")
             print(f'Next: make confirm JOINT_STUDY_ID={study.info.run_id} CANDIDATES="your_chosen_configuration_names"')
-            return
+            return study.info.run_id
         mlflow.log_dict(selected_sets, "confirmation_candidates.json")
         mlflow.log_dict({
             "selection_method": "human", "selected_configurations": requested,
@@ -536,6 +536,7 @@ def main():
         print(summary.to_string(index=False, float_format=lambda value: f"{value:.6f}"))
         print("Review the temporal summaries and plots to decide the final feature set.")
     print(f"Confirmation study: {study.info.run_id}")
+    return study.info.run_id
 
 
 if __name__ == "__main__":

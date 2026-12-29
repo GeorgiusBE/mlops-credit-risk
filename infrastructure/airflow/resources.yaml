@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: dvc-reader, namespace: airflow}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: dvc-writer, namespace: airflow}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: airflow-review, namespace: airflow}
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata: {name: airflow-aws, namespace: airflow}
+spec:
+  provider:
+    aws: {service: SecretsManager, region: eu-north-1}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: airflow-runtime, namespace: airflow}
+spec:
+  secretStoreRef: {kind: SecretStore, name: airflow-aws}
+  target:
+    name: airflow-runtime
+    template:
+      data:
+        connection: "postgresql+psycopg2://airflow:{{ .password }}@DATABASE_HOST:5432/airflow?sslmode=verify-full&sslrootcert=/etc/rds.pem"
+        fernet-key: "{{ .fernet }}"
+        api-secret-key: "{{ .api }}"
+        jwt-secret: "{{ .jwt }}"
+        admin: "{{ .admin }}"
+  dataFrom:
+    - extract:
+        key: credit-risk/airflow/runtime
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: airflow-mlflow, namespace: mlflow}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: mlflow}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: airflow}
+          podSelector:
+            matchLabels: {credit-risk-workload: training}
+      ports:
+        - {protocol: TCP, port: 5000}

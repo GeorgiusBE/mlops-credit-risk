@@ -1,0 +1,75 @@
+airflowVersion: "3.4.1"
+executor: KubernetesExecutor
+defaultAirflowTag: "3.4.1-python3.14"
+postgresql:
+  enabled: false
+redis:
+  enabled: false
+statsd:
+  enabled: false
+triggerer:
+  enabled: false
+createUserJob:
+  enabled: false
+data:
+  metadataSecretName: airflow-runtime
+fernetKeySecretName: airflow-runtime
+apiSecretKeySecretName: airflow-runtime
+jwtSecretName: airflow-runtime
+config:
+  core:
+    parallelism: "1"
+    dags_are_paused_at_creation: "True"
+    dag_run_conf_overrides_params: "True"
+  kubernetes_executor:
+    worker_container_repository: ""
+    worker_container_tag: ""
+  dag_processor:
+    parsing_processes: "1"
+  api:
+    workers: "1"
+scheduler:
+  replicas: 1
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+apiServer:
+  replicas: 1
+  resources:
+    requests: {cpu: 200m, memory: 768Mi}
+dagProcessor:
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+# Worker Pods receive an execution token from Airflow. Keep database and
+# signing keys out of task environments and disable Kubernetes API tokens.
+podTemplate: |
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: airflow-worker
+  spec:
+    restartPolicy: Never
+    serviceAccountName: airflow-review
+    automountServiceAccountToken: false
+    securityContext:
+      runAsUser: 50000
+      runAsGroup: 0
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: base
+        image: {{ template "airflow_image" . }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: ["ALL"]}
+        env:
+          - name: AIRFLOW__CORE__EXECUTION_API_SERVER_URL
+            value: "http://airflow-api-server:8080/execution/"
+          - name: AIRFLOW__CORE__DAGS_FOLDER
+            value: /opt/airflow/dags
+          - name: AIRFLOW__CORE__LOAD_EXAMPLES
+            value: "False"
+          - name: MLFLOW_TRACKING_URI
+            value: "http://mlflow.mlflow.svc.cluster.local:5000"
+          - name: AWS_REGION
+            value: eu-north-1

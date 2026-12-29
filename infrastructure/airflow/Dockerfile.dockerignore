@@ -1,0 +1,15 @@
+**
+!pyproject.toml
+!poetry.lock
+!.dvc/config
+!dataset/raw/*.dvc
+!dataset/processed/*.dvc
+!data_preprocessing/*.py
+!feature_selection/*.py
+!feature_selection/configs/*.json
+!model_evaluation/*.py
+!hyperparameter_tuning/*.py
+!hyperparameter_tuning/configs/*.json
+!orchestration/*.py
+!orchestration/*.json
+!infrastructure/airflow/dags/*.py
