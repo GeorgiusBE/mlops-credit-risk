@@ -9,6 +9,12 @@ store and Terraform state.
 
 ## Restore a fresh checkout
 
+Allow at least 5 GB free for the current snapshot. When reflinks are
+unavailable, the cache and working files each occupy about 2.13 GB.
+If checkout runs out of space after downloading, free space and move any
+interrupted temporary files outside the tracked directories. Rerun
+`make dvc-pull` to reuse the cached objects. Preserve unrecorded changes.
+
 Activate the project environment and run from the repository root.
 
 ```bash
@@ -21,8 +27,8 @@ make dvc-remote-status
 
 The Poetry `data` group includes DVC with its S3 plugin. The `dev` group
 includes `data`. A data-only environment can run
-`poetry install --only data --no-root`. Make defaults to `.env/bin/python`. For another environment
-supply `PYTHON="$(poetry env info --executable)"` to Make.
+`poetry install --only data --no-root`. Make defaults to `.env/bin/python`.
+For another environment supply `PYTHON="$(poetry env info --executable)"` to Make.
 
 DVC uses the AWS credential chain. Omit the profile when using an assigned
 role. Keep keys and local profile details out of Git. Readers need bucket
