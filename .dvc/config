@@ -1,4 +1,8 @@
 [core]
     analytics = false
+    remote = s3
 [cache]
     type = "reflink,copy"
+['remote "s3"']
+    url = s3://credit-risk-dvc-eu-north-1-5d3bd7db053aaa65/datasets
+    region = eu-north-1

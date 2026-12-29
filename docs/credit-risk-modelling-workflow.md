@@ -1247,15 +1247,15 @@ These tools serve different purposes:
 | Optuna | Parameter-search history, objective values, trial states, and study resume |
 | pytest | Automated checks of important workflow behaviour |
 
-### Local DVC tracking
+### DVC tracking and S3 storage
 
-DVC 3.67.1 is installed as a Poetry development dependency. The current setup
+The Poetry data group installs DVC with S3 support. The current setup
 tracks seven outputs containing 73 files: the raw train/test directories,
 original/enhanced feature definitions, sample submission, engineered training
 Parquet, and feature eligibility CSV.
 
 The depth-join and cleaned intermediate outputs are not DVC-tracked. There is
-no configured DVC remote and no `dvc.yaml` pipeline automating notebook runs.
+no `dvc.yaml` pipeline automating notebook runs.
 At present DVC snapshots existing files; it does not rerun preprocessing.
 
 ```bash
@@ -1268,11 +1268,10 @@ metadata. Commit that metadata alongside relevant code/configuration changes
 to record a version in Git history. Keep the engineered file and inventory
 consistent when taking a new snapshot.
 
-The local cache lives under `.dvc/cache/`, which is ignored by Git. A Git clone
-does not contain the data cache or local MLflow records. The setup verified
-unchanged data hashes and a successful restoration of the inventory from the
-cache, but the cache currently has no remote backup. See the separate
-[DVC guide](data-versioning.md) for setup, restore, and storage commands.
+Run `make dvc-push` before committing updated metadata. An authorised
+checkout can restore the selected snapshot from S3 with `make dvc-pull`.
+The local cache and MLflow records remain outside Git. See the
+[DVC guide](data-versioning.md) for setup and recovery.
 
 ### Pytest
 

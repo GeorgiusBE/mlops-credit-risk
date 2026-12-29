@@ -59,7 +59,7 @@ EVAL_ARGS = --processed-dir $(call shquote,$(PROCESSED_DIR)) --threads $(call sh
 	$(if $(strip $(MODEL_RUN_ID)),--model-run-id $(call shquote,$(MODEL_RUN_ID))) \
 	$(if $(strip $(RUN_NAME)),--run-name $(call shquote,$(RUN_NAME)))
 
-.PHONY: help check-env mlflow mlflow-status baseline ablation-plan ablation joint-plan joint confirm-plan confirm tune-plan tune evaluate-test-plan evaluate-test serve ui test dvc-status dvc-snapshot
+.PHONY: help check-env mlflow mlflow-status baseline ablation-plan ablation joint-plan joint confirm-plan confirm tune-plan tune evaluate-test-plan evaluate-test serve ui test dvc-status dvc-snapshot dvc-push dvc-pull dvc-remote-status
 .PHONY: preprocess preprocess-join preprocess-clean preprocess-engineer preprocess-validate
 .PHONY: compose-up compose-down
 
@@ -94,6 +94,9 @@ help:
 	  '  make test           Run the pytest suite; no running server required.' \
 	  '  make dvc-status     Check whether tracked data matches its DVC snapshot.' \
 	  '  make dvc-snapshot   Cache current raw inputs and final training inputs.' \
+	  '  make dvc-push       Upload the current snapshot to S3.' \
+	  '  make dvc-pull       Restore the current snapshot from S3.' \
+	  '  make dvc-remote-status  Compare the local cache with S3.' \
 	  '' \
 	  'Options (NAME=value after the command):' \
 	  '  RUN_NAME, THREADS, CONFIG, PROCESSED_DIR, TRACKING_URI, EXPERIMENT_NAME' \
@@ -204,3 +207,12 @@ dvc-status: check-env
 
 dvc-snapshot: check-env
 	@$(DVC_CMD) add $(DVC_DATA)
+
+dvc-push: check-env
+	@$(DVC_CMD) push -r s3
+
+dvc-pull: check-env
+	@$(DVC_CMD) pull -r s3
+
+dvc-remote-status: check-env
+	@$(DVC_CMD) status -c -r s3
