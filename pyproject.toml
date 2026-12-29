@@ -43,8 +43,9 @@ requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
 [dependency-groups]
+data = ["dvc[s3] (>=3.67,<4)"]
 dev = [
-    "dvc (>=3.67,<4)",
+    { include-group = "data" },
     "pytest (>=9,<10)"
 ]
 

@@ -8,11 +8,11 @@ For a detailed explanation of preprocessing, feature selection, Optuna tuning,
 MLflow provenance, and final refitting, read the
 [credit risk modelling workflow reference](docs/credit-risk-modelling-workflow.md).
 
-Raw inputs and the final training dataset/feature inventory are versioned with
-DVC using a local cache. Run `make dvc-status` to inspect them and
-`make dvc-snapshot` after changing the data. Commit the updated `.dvc` metadata
-to Git to record a version. See [the DVC setup and command guide](docs/data-versioning.md)
-for installation, the tracked paths, restoring versions, and adding storage later.
+DVC tracks raw inputs and the final training table and feature inventory.
+With AWS access to the private S3 remote, run `make dvc-pull` after cloning.
+Run `make dvc-status` to check local changes. After reviewing new data, run
+`make dvc-snapshot` and `make dvc-push` before committing updated `.dvc`
+metadata. See the [DVC guide](docs/data-versioning.md) for setup and recovery.
 
 ## Rebuilding preprocessing outputs
 
@@ -80,6 +80,9 @@ the project environment has been installed. The default command only prints help
 | `make compose-up` | Start the Docker serving stack and wait for health checks. |
 | `make compose-down` | Stop and remove the Docker serving containers. |
 | `make test` | Run the pytest suite without needing a running MLflow server. |
+| `make dvc-pull` | Download and check out the selected dataset from S3. |
+| `make dvc-push` | Upload the selected DVC snapshot to S3. |
+| `make dvc-remote-status` | Compare the local DVC cache with S3. |
 | `make dvc-status` | Check tracked data against its current DVC snapshot. |
 | `make dvc-snapshot` | Cache raw inputs and final training inputs; update DVC metadata. |
 
