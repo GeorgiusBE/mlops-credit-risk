@@ -1,6 +1,7 @@
 """Offline Airflow import, serialization, task dependency and worker identity checks."""
 import inspect
 import sys
+from unittest.mock import patch
 from airflow.dag_processing.dagbag import DagBag
 from airflow.serialization.serialized_objects import DagSerialization
 
@@ -29,3 +30,18 @@ for dag_id, tasks in expected.items():
             assert isinstance(task.op_args[1], dict)
             assert pod.spec.service_account_name == ("dvc-writer" if task.task_id == "prepare" else "dvc-reader")
     print(dag_id, len(tasks), "tasks")
+
+# Even a lower AUC must reach a human. Exercise the actual TaskFlow callable.
+approval = bag.dags["credit_risk_model_training"].get_task("approval").python_callable
+report = {
+    "candidate": "2", "champion": "1", "strategy": "shared_holdout",
+    "first": 78, "last": 91, "cases": 1000, "weekly_win_rate": 0.25,
+    "review_id": "a" * 32, "feature_counts": {"champion": 17, "candidate": 25},
+    "metrics": {"champion": {"roc_auc": 0.8}, "candidate": {"roc_auc": 0.7}},
+    "delta": {"roc_auc": -0.1},
+}
+for choice in ("Approve", "Reject"):
+    with patch.object(inspect.getmodule(approval), "request_input",
+                      return_value={"chosen_options": [choice]}) as prompt:
+        assert approval(report) == choice
+        assert "-0.10000" in prompt.call_args.kwargs["body"]

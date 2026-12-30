@@ -69,11 +69,24 @@ def review(study, subject, multiple, minimum=1):
 
 @task(multiple_outputs=False)
 def approval(report):
-    if not report["passed"]:
-        return "Blocked"
+    lines = [
+        f"{report['strategy']} · weeks {report['first']}–{report['last']} · {report['cases']} cases",
+        f"Candidate weekly win rate {report['weekly_win_rate']:.1%}",
+        f"MLflow review {report['review_id']}",
+        "",
+        "| Metric | Champion | Candidate | Candidate minus champion |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    counts = report["feature_counts"]
+    lines.append(f"| Features | {counts['champion']} | {counts['candidate']} | "
+                 f"{counts['candidate'] - counts['champion']:+d} |")
+    for metric, delta in report["delta"].items():
+        old = report["metrics"]["champion"][metric]
+        new = report["metrics"]["candidate"][metric]
+        lines.append(f"| {metric} | {old:.5f} | {new:.5f} | {delta:+.5f} |")
     answer = request_input(
         subject=f"Promote credit-risk version {report['candidate']} over {report['champion']}?",
-        options=["Approve", "Reject"], body=json.dumps(report, indent=2),
+        options=["Approve", "Reject"], body="\n".join(lines),
     )
     return answer["chosen_options"][0]
 
@@ -101,7 +114,8 @@ with DAG(TRAINING, params={
     "snapshot": Param("bundled", type="string", pattern=SNAPSHOT),
     "approval": Param("bundled", type="string", pattern=SNAPSHOT),
     "trials": Param(30, type="integer", minimum=1, maximum=100),
-    "evaluation_snapshot": Param(None, type=["null", "string"], pattern=RUN_ID),
+    "evaluation_snapshot": Param(None, type=["null", "string"], pattern=RUN_ID,
+                                 description="Leave blank for weeks 78–91. The next three fields apply only to a fresh snapshot."),
     "first_week": Param(92, type="integer", minimum=92),
     "last_week": Param(105, type="integer", minimum=92),
     "mature_labels": Param(False, type="boolean"),

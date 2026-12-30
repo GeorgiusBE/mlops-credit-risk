@@ -1,9 +1,0 @@
-{
-  "minimum_weeks": 12,
-  "minimum_per_class_per_week": 20,
-  "minimum_stability_gain": 0.005,
-  "maximum_auc_loss": 0.005,
-  "maximum_brier_increase": 0.002,
-  "minimum_weekly_win_rate": 0.60,
-  "maximum_worst_week_loss": 0.03
-}
