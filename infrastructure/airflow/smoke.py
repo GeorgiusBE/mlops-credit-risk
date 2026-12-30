@@ -58,7 +58,18 @@ with TemporaryDirectory() as tmp:
     trained = execute("train", **decision, trials=1)
     evaluated = execute("evaluate_candidate", trained=trained)
     registered = execute("register", trained=evaluated)
-    report = execute("compare", candidate=registered, evaluation_snapshot=None, first=92, last=105, mature=False)
-    assert not report["passed"]
-    assert not execute("promote", report=report, decision="Blocked")["promoted"]
-    print("Synthetic workflow verified through registration and blocked promotion.")
+    client.set_registered_model_alias(jobs.MODEL, "champion", registered["candidate"])
+    # Two versions of the same synthetic refit guarantee a tie.
+    candidate = jobs.register(client, evaluated)
+    report = execute("compare", candidate=candidate, evaluation_snapshot=None, first=92, last=105, mature=False)
+    assert report["weekly_win_rate"] == 0 and report["cases"] == 14 * 48
+    assert not execute("promote", report=report, decision="Reject")["promoted"]
+    assert str(client.get_model_version_by_alias(jobs.MODEL, "champion").version) == registered["candidate"]
+    assert client.get_run(report["review_id"]).data.tags["promotion"] == "rejected"
+    os.chdir(root / "pods")
+    Path("second-review").mkdir()
+    os.chdir("second-review")
+    report = jobs.compare(client, candidate, None, 92, 105, False)
+    assert jobs.promote(client, report, "Approve")["promoted"]
+    assert str(client.get_model_version_by_alias(jobs.MODEL, "champion").version) == candidate["candidate"]
+    print("Synthetic workflow verified through shared holdout, rejection and approval.")

@@ -35,21 +35,30 @@ accepts writes from the workflow Pods.
    is the existing 17-feature human decision. Training runs sequential
    Optuna trials and refits on development weeks 0–77 in one Pod. A
    separate task evaluates the frozen refit on weeks 78–91. It registers
-   an MLflow model version and never uses that historical score to select
-   a champion. Use historical test evaluation only for a frozen candidate.
+   an MLflow model version and compares it with the current champion.
 
-To compare, provide a separate `evaluation_snapshot` from DAG 1, set
-`first_week` and `last_week` to a fresh contiguous period beyond both
-models' reserved weeks and confirm `mature_labels` only once the outcome
-window has elapsed. The current static dataset has no such period.
-Missing fresh labels block promotion. Invalid inputs fail the task.
-The [lab acceptance thresholds](../orchestration/promotion.json) check
-sample support, stability, AUC, Brier score, weekly wins and worst-week
-Gini. They are illustrative and require calibration before operational use.
-Both models receive the same cases with their own frozen feature metadata.
-A passing report requires human approval. The final task rechecks the
-champion and records the new alias. It never calls Helm or GitHub.
-Initial champion registration is a separate manual decision.
+Leave `evaluation_snapshot` empty to score both frozen versions on the same
+applications from weeks 78–91 of the candidate snapshot. This is also the
+default when feature selection triggers training. Both models must have that
+holdout and must finish development before it starts. Keep feature engineering,
+threshold selection and tuning on development weeks. Repeatedly adapting
+models to the holdout makes its scores optimistic.
+
+For a later period, provide an `evaluation_snapshot` run ID from DAG 1 and
+a contiguous range from `first_week` to `last_week` beyond both test windows.
+Confirm `mature_labels` only after outcomes have matured. These three fields
+apply only when a separate snapshot is supplied.
+
+Open **Required Actions** for the comparison. Differences are candidate minus
+champion. Lower Brier score and log loss are better. Higher ROC AUC and Gini
+are better. No performance threshold determines eligibility. Missing weeks,
+invalid scores or unscorable weekly outcomes fail the comparison before review.
+An initial champion must already exist.
+
+**Reject** leaves the alias unchanged. **Approve** moves the MLflow
+`champion` alias after rechecking the saved report and current champion.
+Find `comparison.json` and the `promotion` decision tag on the MLflow
+`promotion_review` run. Neither choice deploys a model.
 
 ## Build and verify
 

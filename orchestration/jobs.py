@@ -15,7 +15,7 @@ from data_preprocessing.__main__ import main as preprocess
 from feature_selection import confirm_features, select_features, train_baseline as baseline
 from hyperparameter_tuning import tune
 from model_evaluation import evaluate_test as scoring
-from orchestration.promotion import compare_versions
+from orchestration.promotion import SHARED_HOLDOUT, compare_versions
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path("dataset/processed")
@@ -172,8 +172,14 @@ def register(client, trained):
 
 
 def compare(client, candidate, evaluation_snapshot, first, last, mature):
-    if not mature or not evaluation_snapshot:
-        return {"passed": False, "reason": "No independent snapshot with confirmed mature outcomes"}
+    if evaluation_snapshot is None:
+        evaluation_snapshot = candidate["snapshot"]
+        first, last = SHARED_HOLDOUT
+        strategy = "shared_holdout"
+    else:
+        if not mature or first <= SHARED_HOLDOUT[1]:
+            raise ValueError("Fresh comparisons require mature labels and weeks after 91")
+        strategy = "fresh_holdout"
     restore(client, evaluation_snapshot)
     challenger = client.get_model_version(MODEL, candidate["candidate"])
     try:
@@ -181,9 +187,9 @@ def compare(client, candidate, evaluation_snapshot, first, last, mature):
     except mlflow.exceptions.MlflowException as exc:
         if exc.error_code != "RESOURCE_DOES_NOT_EXIST":
             raise
-        return {"passed": False, "reason": "Initial champion requires separate bootstrap review"}
+        raise ValueError("Initial champion requires separate bootstrap review") from exc
     report = compare_versions(client, (challenger, champion), DATA, first, last)
-    report.update(candidate=candidate["candidate"], champion=str(champion.version),
+    report.update(strategy=strategy, candidate=candidate["candidate"], champion=str(champion.version),
                   evaluation_snapshot=evaluation_snapshot, first=first, last=last)
     with mlflow.start_run(tags={"stage": "promotion_review"}) as run:
         mlflow.log_dict(report, "comparison.json")
@@ -191,12 +197,15 @@ def compare(client, candidate, evaluation_snapshot, first, last, mature):
 
 
 def promote(client, report, decision):
-    if not report["passed"] or decision != "Approve":
-        return {"promoted": False}
+    if decision not in ("Approve", "Reject"):
+        raise ValueError("Explicit reviewer decision required")
     require_run(client, report["review_id"], "promotion_review")
     saved = scoring.read_json(client, report["review_id"], "comparison.json")
     if saved != {k: v for k, v in report.items() if k != "review_id"}:
         raise ValueError("Review differs from the saved report")
+    if decision == "Reject":
+        client.set_tag(report["review_id"], "promotion", "rejected")
+        return {"promoted": False}
     if str(client.get_model_version_by_alias(MODEL, "champion").version) != report["champion"]:
         raise ValueError("Champion changed during review")
     client.set_registered_model_alias(MODEL, "champion", report["candidate"])
